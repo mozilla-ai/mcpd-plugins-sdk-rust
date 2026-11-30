@@ -379,6 +379,16 @@ See the [examples](examples/) directory for complete integration test patterns.
 
 The protobuf definition and the generated Rust code are both vendored in this repository, under `proto/` and `src/generated/`. Building this crate compiles neither, so it needs no network access and no `protoc`.
 
+The vendored proto is pinned to the [mcpd-proto](https://github.com/mozilla-ai/mcpd-proto) tag recorded in `PROTO_VERSION`. To move the pin to a different tag:
+
+```bash
+PROTO_VERSION=v0.1.0 just update-proto
+```
+
+Two checks guard the vendored files. `just codegen-check` confirms the generated code matches the vendored proto, and `just pin-check` confirms the vendored proto matches the tag in `PROTO_VERSION`. Regenerating needs `protoc`; `pin-check` needs network access instead. Neither check reports that a newer tag exists upstream, because moving the pin is a deliberate act.
+
+Regenerating removes the generated file before rebuilding. If the rebuild fails, restore it with `git checkout -- src/generated/`.
+
 ## Rust Version Policy
 
 This crate requires Rust 1.83 or later. We follow a conservative MSRV policy and will clearly communicate any MSRV bumps.

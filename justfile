@@ -32,6 +32,50 @@ release:
 static:
     cargo build --release --target x86_64-unknown-linux-musl
 
+# Regenerate Rust code from the vendored proto. Requires protoc.
+codegen:
+    rm -f src/generated/mozilla.mcpd.plugins.v1.rs
+    touch proto/plugin.proto
+    cargo build --locked
+
+# Check the committed generated code matches the vendored proto.
+codegen-check: codegen
+    git diff --exit-code -- src/generated/
+
+# Check the vendored proto matches the tag recorded in PROTO_VERSION.
+pin-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tag="${PROTO_VERSION:-$(cat PROTO_VERSION)}"
+    # A proto tag must be a plain release tag. Any other value can traverse out
+    # of the repository path in the fetch URL and reach an unrelated repository.
+    if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "PROTO_VERSION is not a release tag: $tag" >&2
+        exit 1
+    fi
+    mkdir -p target
+    curl -fsS --proto '=https' -o target/pin-check.proto \
+        "https://raw.githubusercontent.com/mozilla-ai/mcpd-proto/${tag}/plugins/v1/plugin.proto"
+    diff -u proto/plugin.proto target/pin-check.proto
+
+# Fetch a proto tag, record it in PROTO_VERSION, and regenerate.
+update-proto:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tag="${PROTO_VERSION:-$(cat PROTO_VERSION)}"
+    # A proto tag must be a plain release tag. Any other value can traverse out
+    # of the repository path in the fetch URL and reach an unrelated repository.
+    if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "PROTO_VERSION is not a release tag: $tag" >&2
+        exit 1
+    fi
+    mkdir -p target
+    curl -fsS --proto '=https' -o target/plugin.proto.new \
+        "https://raw.githubusercontent.com/mozilla-ai/mcpd-proto/${tag}/plugins/v1/plugin.proto"
+    mv target/plugin.proto.new proto/plugin.proto
+    printf '%s\n' "$tag" > PROTO_VERSION
+    just codegen
+
 # Run tests.
 test:
     cargo test

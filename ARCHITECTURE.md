@@ -236,7 +236,7 @@ Following semantic versioning:
 - Minor versions: New features, backward compatible
 - Major versions: Breaking changes
 
-The vendored proto is updated deliberately, never during a build.
+The vendored proto is pinned by `PROTO_VERSION` and updated deliberately with `just update-proto`, never during a build.
 
 ## References
 

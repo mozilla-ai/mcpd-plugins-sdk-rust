@@ -1,6 +1,15 @@
 # Makefile for mcpd-plugins-sdk-rust.
 # Note: justfile is the recommended interface for development.
 
+PROTO_URL_BASE := https://raw.githubusercontent.com/mozilla-ai/mcpd-proto
+
+# A proto tag must be a plain release tag. Any other value can traverse out of
+# the repository path in the fetch URL and reach an unrelated repository.
+# NOTE: The pattern must be matched against the whole value. grep is line
+# oriented, so a value holding a newline satisfies the pattern on one line
+# while carrying anything at all on another.
+PROTO_TAG_PATTERN := ^v[0-9]+\.[0-9]+\.[0-9]+$$
+
 .PHONY: help
 help:
 	@echo "Available targets:"
@@ -14,6 +23,10 @@ help:
 	@echo "  fmt            - Format code"
 	@echo "  check          - Fast compile check"
 	@echo "  install-tools  - Install clippy and rustfmt"
+	@echo "  codegen        - Regenerate Rust code from the vendored proto"
+	@echo "  codegen-check  - Check generated code matches the vendored proto"
+	@echo "  pin-check      - Check the vendored proto matches PROTO_VERSION"
+	@echo "  update-proto   - Fetch a proto tag, record it, and regenerate"
 	@echo "  run-simple     - Run simple_plugin example"
 	@echo "  run-auth       - Run auth_plugin example"
 	@echo "  run-ratelimit  - Run rate_limit_plugin example"
@@ -39,6 +52,38 @@ test:
 .PHONY: clean
 clean:
 	cargo clean
+
+.PHONY: codegen
+codegen:
+	rm -f src/generated/mozilla.mcpd.plugins.v1.rs
+	touch proto/plugin.proto
+	cargo build --locked
+
+.PHONY: codegen-check
+codegen-check: codegen
+	git diff --exit-code -- src/generated/
+
+.PHONY: pin-check
+pin-check:
+	@set -e; \
+	tag="$${PROTO_VERSION:-$$(cat PROTO_VERSION)}"; \
+	bash -c '[[ "$$1" =~ $(PROTO_TAG_PATTERN) ]]' validate-proto-tag "$$tag" \
+		|| { echo "PROTO_VERSION is not a release tag: $$tag" >&2; exit 1; }; \
+	mkdir -p target; \
+	curl -fsS --proto '=https' -o target/pin-check.proto "$(PROTO_URL_BASE)/$$tag/plugins/v1/plugin.proto"; \
+	diff -u proto/plugin.proto target/pin-check.proto
+
+.PHONY: update-proto
+update-proto:
+	@set -e; \
+	tag="$${PROTO_VERSION:-$$(cat PROTO_VERSION)}"; \
+	bash -c '[[ "$$1" =~ $(PROTO_TAG_PATTERN) ]]' validate-proto-tag "$$tag" \
+		|| { echo "PROTO_VERSION is not a release tag: $$tag" >&2; exit 1; }; \
+	mkdir -p target; \
+	curl -fsS --proto '=https' -o target/plugin.proto.new "$(PROTO_URL_BASE)/$$tag/plugins/v1/plugin.proto"; \
+	mv target/plugin.proto.new proto/plugin.proto; \
+	printf '%s\n' "$$tag" > PROTO_VERSION
+	$(MAKE) codegen
 
 .PHONY: examples
 examples:
