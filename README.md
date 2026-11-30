@@ -34,9 +34,11 @@ tonic = "0.12"
 Create a simple plugin that adds a custom header:
 
 ```rust
+use std::collections::HashMap;
+
 use mcpd_plugins_sdk::{
-    Plugin, serve, Metadata, Capabilities, HttpRequest, HttpResponse,
-    FLOW_REQUEST,
+    Plugin, serve, Metadata, Capabilities, HeaderValues, HttpRequest, HttpResponse,
+    RequestChange, FLOW_REQUEST,
 };
 use tonic::{Request, Response, Status};
 
@@ -71,14 +73,31 @@ impl Plugin for MyPlugin {
     ) -> Result<Response<HttpResponse>, Status> {
         let mut req = request.into_inner();
 
-        // Add custom header.
-        req.headers.insert("X-My-Plugin".to_string(), "processed".to_string());
+        // A change names only what it alters.
+        let mut set_headers = HashMap::new();
+        set_headers.insert(
+            "X-My-Plugin".to_string(),
+            HeaderValues { values: vec!["processed".to_string()] },
+        );
 
-        Ok(Response::new(HttpResponse {
+        // NOTE: A host that predates request_change reads only the
+        // whole-request field, so the same edit has to go in both.
+        for (name, header) in &set_headers {
+            req.headers.insert(name.clone(), header.values.join(","));
+            req.header_values.insert(name.clone(), header.clone());
+        }
+
+        #[allow(deprecated)]
+        let response = HttpResponse {
             r#continue: true,
+            request_change: Some(RequestChange {
+                set_headers,
+                ..Default::default()
+            }),
             modified_request: Some(req),
             ..Default::default()
-        }))
+        };
+        Ok(Response::new(response))
     }
 }
 
@@ -188,14 +207,31 @@ async fn handle_request(&self, request: Request<HttpRequest>) -> Result<Response
 async fn handle_request(&self, request: Request<HttpRequest>) -> Result<Response<HttpResponse>, Status> {
     let mut req = request.into_inner();
 
-    // Modify the request.
-    req.headers.insert("X-Custom".to_string(), "value".to_string());
+    // Set one header. Everything not named here is left alone.
+    let mut set_headers = HashMap::new();
+    set_headers.insert(
+        "X-Custom".to_string(),
+        HeaderValues { values: vec!["value".to_string()] },
+    );
 
-    Ok(Response::new(HttpResponse {
+    // NOTE: A host that predates request_change reads only the whole-request
+    // field, so the same edit has to go in both.
+    for (name, header) in &set_headers {
+        req.headers.insert(name.clone(), header.values.join(","));
+        req.header_values.insert(name.clone(), header.clone());
+    }
+
+    #[allow(deprecated)]
+    let response = HttpResponse {
         r#continue: true,
+        request_change: Some(RequestChange {
+            set_headers,
+            ..Default::default()
+        }),
         modified_request: Some(req),
         ..Default::default()
-    }))
+    };
+    Ok(Response::new(response))
 }
 ```
 
@@ -382,7 +418,7 @@ The protobuf definition and the generated Rust code are both vendored in this re
 The vendored proto is pinned to the [mcpd-proto](https://github.com/mozilla-ai/mcpd-proto) tag recorded in `PROTO_VERSION`. To move the pin to a different tag:
 
 ```bash
-PROTO_VERSION=v0.1.0 just update-proto
+PROTO_VERSION=<tag> just update-proto
 ```
 
 Two checks guard the vendored files. `just codegen-check` confirms the generated code matches the vendored proto, and `just pin-check` confirms the vendored proto matches the tag in `PROTO_VERSION`. Regenerating needs `protoc`; `pin-check` needs network access instead. Neither check reports that a newer tag exists upstream, because moving the pin is a deliberate act.

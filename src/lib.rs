@@ -28,9 +28,11 @@
 //! Create a simple plugin:
 //!
 //! ```rust,no_run
+//! use std::collections::HashMap;
+//!
 //! use mcpd_plugins_sdk::{
-//!     Plugin, serve, Metadata, Capabilities, HttpRequest, HttpResponse,
-//!     FLOW_REQUEST,
+//!     Plugin, serve, Metadata, Capabilities, HeaderValues, HttpRequest, HttpResponse,
+//!     RequestChange, FLOW_REQUEST,
 //! };
 //! use tonic::{Request, Response, Status};
 //!
@@ -65,14 +67,31 @@
 //!     ) -> Result<Response<HttpResponse>, Status> {
 //!         let mut req = request.into_inner();
 //!
-//!         // Add custom header.
-//!         req.headers.insert("X-My-Plugin".to_string(), "processed".to_string());
+//!         // A change names only what it alters.
+//!         let mut set_headers = HashMap::new();
+//!         set_headers.insert(
+//!             "X-My-Plugin".to_string(),
+//!             HeaderValues { values: vec!["processed".to_string()] },
+//!         );
 //!
-//!         Ok(Response::new(HttpResponse {
+//!         // NOTE: A host that predates request_change reads only the
+//!         // whole-request field, so the same edit has to go in both.
+//!         for (name, header) in &set_headers {
+//!             req.headers.insert(name.clone(), header.values.join(","));
+//!             req.header_values.insert(name.clone(), header.clone());
+//!         }
+//!
+//!         #[allow(deprecated)]
+//!         let response = HttpResponse {
 //!             r#continue: true,
+//!             request_change: Some(RequestChange {
+//!                 set_headers,
+//!                 ..Default::default()
+//!             }),
 //!             modified_request: Some(req),
 //!             ..Default::default()
-//!         }))
+//!         };
+//!         Ok(Response::new(response))
 //!     }
 //! }
 //!
@@ -103,9 +122,9 @@
 //! The [`Plugin::handle_request()`] method receives an [`HttpRequest`] and returns an [`HttpResponse`].
 //! You can:
 //!
-//! 1. **Pass through unchanged**: Return `continue_: true` with no modifications
-//! 2. **Transform the request**: Set `modified_request` field with changes
-//! 3. **Short-circuit**: Return `continue_: false` with a custom response
+//! 1. **Pass through unchanged**: Set [`HttpResponse::continue`] to `true` with no modifications
+//! 2. **Transform the request**: Set [`HttpResponse::request_change`] with the headers and body to change, and mirror it into [`HttpResponse::modified_request`] while hosts still read that field
+//! 3. **Short-circuit**: Set [`HttpResponse::continue`] to `false` with a custom response
 //!
 //! ## Example: Authentication Plugin
 //!

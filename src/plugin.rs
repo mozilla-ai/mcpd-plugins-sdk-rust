@@ -99,8 +99,8 @@ pub trait Plugin: Send + Sync + 'static {
     /// Handles incoming HTTP requests.
     ///
     /// Override this method to process, transform, or reject HTTP requests.
-    /// Return `HttpResponse { continue_: true, .. }` to pass the request to the next handler.
-    /// Return `HttpResponse { continue_: false, status_code, .. }` to short-circuit and
+    /// Return `HttpResponse { r#continue: true, .. }` to pass the request to the next handler.
+    /// Return `HttpResponse { r#continue: false, status_code, .. }` to short-circuit and
     /// return a response directly to the client.
     async fn handle_request(
         &self,
