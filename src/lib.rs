@@ -162,6 +162,7 @@ pub use constants::{FLOW_REQUEST, FLOW_RESPONSE};
 pub use error::{PluginError, Result};
 pub use plugin::{Plugin, PluginAdapter};
 pub use proto::{
-    Capabilities, Flow, HttpRequest, HttpResponse, Metadata, PluginConfig, TelemetryConfig,
+    Capabilities, Flow, HeaderValues, HttpRequest, HttpResponse, Metadata, PluginConfig,
+    RequestChange, ResponseChange, TelemetryConfig,
 };
 pub use server::serve;
