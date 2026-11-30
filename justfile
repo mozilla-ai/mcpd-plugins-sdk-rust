@@ -70,7 +70,6 @@ ci: fmt-check lint deny audit test
 # Clean build artifacts.
 clean:
     cargo clean
-    rm -rf proto/ src/generated/
 
 # Generate documentation.
 doc:

@@ -377,13 +377,7 @@ See the [examples](examples/) directory for complete integration test patterns.
 
 ## Protocol Buffers
 
-The SDK automatically downloads and compiles protocol buffers from the [mcpd-proto](https://github.com/mozilla-ai/mcpd-proto) repository during the build process.
-
-To use a specific proto version:
-
-```bash
-PROTO_VERSION=v0.0.3 cargo build
-```
+The protobuf definition and the generated Rust code are both vendored in this repository, under `proto/` and `src/generated/`. Building this crate compiles neither, so it needs no network access and no `protoc`.
 
 ## Rust Version Policy
 

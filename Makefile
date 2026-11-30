@@ -39,7 +39,6 @@ test:
 .PHONY: clean
 clean:
 	cargo clean
-	rm -rf proto/ src/generated/
 
 .PHONY: examples
 examples:
