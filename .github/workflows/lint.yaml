@@ -38,3 +38,18 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
       - name: Run clippy
         run: cargo clippy --locked --all-targets --all-features -- -D warnings
+
+  doc:
+    name: Documentation
+    runs-on: ubuntu-latest
+    env:
+      # rustdoc resolves the links in the documentation, but an ordinary build
+      # does not fail on a broken one, so the lint is denied here.
+      RUSTDOCFLAGS: -D warnings -D rustdoc::broken_intra_doc_links
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Install protoc
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - name: Build documentation
+        run: cargo doc --no-deps --locked --all-features
