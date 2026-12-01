@@ -40,7 +40,14 @@ codegen:
 
 # Check the committed generated code matches the vendored proto.
 codegen-check: codegen
-    git diff --exit-code -- src/generated/
+    #!/usr/bin/env bash
+    set -euo pipefail
+    drift="$(git status --porcelain -- src/generated/)"
+    if [ -n "$drift" ]; then
+        echo "$drift" >&2
+        echo "generated code does not match the vendored proto; commit the regenerated output" >&2
+        exit 1
+    fi
 
 # Check the vendored proto matches the tag recorded in PROTO_VERSION.
 pin-check:

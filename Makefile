@@ -61,7 +61,13 @@ codegen:
 
 .PHONY: codegen-check
 codegen-check: codegen
-	git diff --exit-code -- src/generated/
+	@set -e; \
+	drift="$$(git status --porcelain -- src/generated/)"; \
+	if [ -n "$$drift" ]; then \
+		echo "$$drift" >&2; \
+		echo "generated code does not match the vendored proto; commit the regenerated output" >&2; \
+		exit 1; \
+	fi
 
 .PHONY: pin-check
 pin-check:
