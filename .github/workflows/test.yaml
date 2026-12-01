@@ -22,12 +22,14 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Determine Rust version
         id: rust-version
+        env:
+          MATRIX_RUST: ${{ matrix.rust }}
         run: |
-          if [ "${{ matrix.rust }}" = "msrv" ]; then
+          if [ "$MATRIX_RUST" = "msrv" ]; then
             MSRV=$(grep '^rust-version' Cargo.toml | sed 's/.*"\(.*\)"/\1/')
             echo "toolchain=${MSRV}" >> "$GITHUB_OUTPUT"
           else
-            echo "toolchain=${{ matrix.rust }}" >> "$GITHUB_OUTPUT"
+            echo "toolchain=$MATRIX_RUST" >> "$GITHUB_OUTPUT"
           fi
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:

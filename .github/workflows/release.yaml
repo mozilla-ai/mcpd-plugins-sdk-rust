@@ -31,15 +31,25 @@ jobs:
           fetch-depth: 0
 
       - name: Checkout release tag
+        env:
+          TAG_INPUT: ${{ github.event.release.tag_name || github.event.inputs.tag }}
         run: |
           git fetch --tags
-          TAG="${{ github.event.release.tag_name || github.event.inputs.tag }}"
+          TAG="$TAG_INPUT"
           if [ -z "$TAG" ]; then
             echo "Error: No tag provided in release event or workflow_dispatch input"
             exit 1
           fi
+          # NOTE: git checkout treats an argument it cannot resolve as a ref as a
+          # pathspec, succeeds, and leaves HEAD where it was, so an unchecked
+          # value publishes whichever commit the job started on.
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Error: not a release tag: $TAG"
+            exit 1
+          fi
           echo "Checking out tag $TAG"
-          git checkout "$TAG"
+          git checkout --detach "refs/tags/$TAG"
+          git describe --exact-match --tags HEAD
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
