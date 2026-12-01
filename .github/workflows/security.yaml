@@ -9,6 +9,9 @@ on:
     # Run security checks daily at 00:00 UTC.
     - cron: '0 0 * * *'
 
+permissions:
+  contents: read
+
 jobs:
   deny:
     name: Cargo Deny
