@@ -4,6 +4,9 @@
 [advisories]
 # Check all dependencies for security vulnerabilities.
 ignore = []
+# The lockfile is committed, so a locked build keeps using a version that is
+# yanked after the fact, where a fresh resolve would skip it.
+yanked = "deny"
 
 [licenses]
 # This SDK is licensed under Apache-2.0.
