@@ -29,7 +29,7 @@ jobs:
           else
             echo "toolchain=${{ matrix.rust }}" >> "$GITHUB_OUTPUT"
           fi
-      - uses: dtolnay/rust-toolchain@stable # Action's stable branch. No SHA pinning - repo doesn't publish releases.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: ${{ steps.rust-version.outputs.toolchain }}
       - name: Install protoc (Ubuntu)
