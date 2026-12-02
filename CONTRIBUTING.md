@@ -19,6 +19,8 @@ Thank you for your interest in contributing to the Rust SDK for mcpd plugins!
 
 - Rust 1.83 or later
 - `cargo` and `rustup`
+- `protoc`, the protobuf compiler, which `make all` needs to regenerate
+  the code and compare it against the vendored schema
 
 ### Install Development Tools
 

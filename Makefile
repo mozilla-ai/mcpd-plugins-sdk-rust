@@ -13,7 +13,7 @@ PROTO_TAG_PATTERN := ^v[0-9]+\.[0-9]+\.[0-9]+$$
 .PHONY: help
 help:
 	@echo "Available targets:"
-	@echo "  all            - Run fmt, lint, build, and test"
+	@echo "  all            - Run fmt-check, lint, codegen-check, build, and test"
 	@echo "  build          - Build the library"
 	@echo "  release        - Build release version"
 	@echo "  test           - Run tests"
@@ -21,6 +21,7 @@ help:
 	@echo "  examples       - Build all examples"
 	@echo "  lint           - Run clippy linter"
 	@echo "  fmt            - Format code"
+	@echo "  fmt-check      - Check formatting without changing files"
 	@echo "  check          - Fast compile check"
 	@echo "  install-tools  - Install clippy and rustfmt"
 	@echo "  codegen        - Regenerate Rust code from the vendored proto"
@@ -35,7 +36,7 @@ help:
 	@echo "  static         - Build static binary (Linux musl)"
 
 .PHONY: all
-all: fmt lint build test
+all: fmt-check lint codegen-check build test
 
 .PHONY: build
 build:
@@ -59,6 +60,8 @@ codegen:
 	touch proto/plugin.proto
 	cargo build --locked
 
+# NOTE: This regenerates in place to compare, so a stale committed file is
+# left corrected in the working tree when the check fails. Commit it.
 .PHONY: codegen-check
 codegen-check: codegen
 	@set -e; \
@@ -102,6 +105,10 @@ lint:
 .PHONY: fmt
 fmt:
 	cargo fmt
+
+.PHONY: fmt-check
+fmt-check:
+	cargo fmt --check
 
 .PHONY: check
 check:

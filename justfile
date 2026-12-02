@@ -39,6 +39,8 @@ codegen:
     cargo build --locked
 
 # Check the committed generated code matches the vendored proto.
+# NOTE: This regenerates in place to compare, so a stale committed file is
+# left corrected in the working tree when the check fails. Commit it.
 codegen-check: codegen
     #!/usr/bin/env bash
     set -euo pipefail
@@ -115,8 +117,8 @@ audit:
 deny:
     cargo deny check
 
-# Run all checks (format, lint, deny, audit, test).
-ci: fmt-check lint deny audit test
+# Run all checks (format, lint, pinning, dependencies, test).
+ci: fmt-check lint codegen-check pin-check deny audit test
 
 # Clean build artifacts.
 clean:
@@ -138,5 +140,5 @@ install-musl:
 # Full pre-commit check.
 pre-commit: fmt lint test
 
-# Build everything (lib, examples, tests).
-all: build examples test
+# Build everything (lib, examples, tests) and check the generated code.
+all: codegen-check build examples test
