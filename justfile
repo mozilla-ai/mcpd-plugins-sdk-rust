@@ -1,5 +1,10 @@
 # justfile for mcpd-plugins-sdk-rust
 
+# The package a fetched schema must declare. Generation names its output file
+# after this value, so a schema declaring anything else leaves the build looking
+# for a module that was never written.
+PROTO_PACKAGE := "mozilla.mcpd.plugins.v1"
+
 # Default recipe to display help information.
 default:
     @just --list
@@ -81,9 +86,28 @@ update-proto:
     mkdir -p target
     curl -fsS --proto '=https' -o target/plugin.proto.new \
         "https://raw.githubusercontent.com/mozilla-ai/mcpd-proto/${tag}/plugins/v1/plugin.proto"
+    # NOTE: curl rejects an error status but accepts any successful body, so an
+    # interstitial or truncated page would otherwise replace the schema.
+    pkg='{{PROTO_PACKAGE}}'
+    if ! grep -Eq '^[[:space:]]*syntax[[:space:]]*=[[:space:]]*"proto3"' target/plugin.proto.new; then
+        echo "fetched file does not declare proto3 syntax; keeping the vendored schema" >&2
+        exit 1
+    fi
+    if ! grep -Eq "^[[:space:]]*package[[:space:]]+${pkg//./\\.}[[:space:]]*;" target/plugin.proto.new; then
+        echo "fetched file does not declare package ${pkg}; keeping the vendored schema" >&2
+        exit 1
+    fi
+    cp proto/plugin.proto target/plugin.proto.prev
+    cp PROTO_VERSION target/PROTO_VERSION.prev
     mv target/plugin.proto.new proto/plugin.proto
     printf '%s\n' "$tag" > PROTO_VERSION
-    just codegen
+    if ! just codegen; then
+        cp target/plugin.proto.prev proto/plugin.proto
+        cp target/PROTO_VERSION.prev PROTO_VERSION
+        echo "generation failed; restored the previous schema and version" >&2
+        echo "run 'just codegen' to bring the generated code back into step" >&2
+        exit 1
+    fi
 
 # Run tests.
 test:
