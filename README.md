@@ -1,7 +1,7 @@
 # mcpd-plugins-sdk-rust
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Rust Version](https://img.shields.io/badge/rust-1.83%2B-orange.svg)](https://www.rust-lang.org)
+[![Rust Version](https://img.shields.io/badge/rust-1.85%2B-orange.svg)](https://www.rust-lang.org)
 
 Rust SDK for building [mcpd](https://github.com/mozilla-ai/mcpd) plugins.
 
@@ -427,7 +427,7 @@ Regenerating removes the generated file before rebuilding. If the rebuild fails,
 
 ## Rust Version Policy
 
-This crate requires Rust 1.83 or later. We follow a conservative MSRV policy and will clearly communicate any MSRV bumps.
+This crate requires Rust 1.85 or later. We follow a conservative MSRV policy and will clearly communicate any MSRV bumps.
 
 ## Contributing
 

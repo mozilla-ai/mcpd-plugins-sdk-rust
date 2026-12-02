@@ -19,7 +19,7 @@ PROTO_TAG_PATTERN := ^v[0-9]+\.[0-9]+\.[0-9]+$$
 .PHONY: help
 help:
 	@echo "Available targets:"
-	@echo "  all            - Run fmt-check, lint, codegen-check, build, and test"
+	@echo "  all            - Check, build, and test, without the network"
 	@echo "  build          - Build the library"
 	@echo "  release        - Build release version"
 	@echo "  test           - Run tests"
@@ -28,6 +28,7 @@ help:
 	@echo "  lint           - Run clippy linter"
 	@echo "  fmt            - Format code"
 	@echo "  fmt-check      - Check formatting without changing files"
+	@echo "  msrv-check     - Check the documented minimum Rust version"
 	@echo "  check          - Fast compile check"
 	@echo "  install-tools  - Install clippy and rustfmt"
 	@echo "  codegen        - Regenerate Rust code from the vendored proto"
@@ -42,7 +43,7 @@ help:
 	@echo "  static         - Build static binary (Linux musl)"
 
 .PHONY: all
-all: fmt-check lint codegen-check build test
+all: fmt-check lint msrv-check codegen-check build test
 
 .PHONY: build
 build:
@@ -128,6 +129,21 @@ fmt:
 fmt-check:
 	cargo fmt --check
 
+.PHONY: msrv-check
+msrv-check:
+	@set -e; \
+	msrv="$$(sed -n 's/^rust-version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml)"; \
+	test -n "$$msrv" || { echo "Cargo.toml declares no rust-version" >&2; exit 1; }; \
+	status=0; \
+	for v in $$(git grep -hIoE '(rust|Rust|RUST|MSRV)[^0-9]{0,40}[0-9]+\.[0-9]+' -- '*.md' \
+		| grep -oE '[0-9]+\.[0-9]+$$' | sort -u); do \
+		if [ "$$v" != "$$msrv" ]; then \
+			echo "documentation states Rust $$v, but the manifest declares $$msrv:" >&2; \
+			git grep -nIE "(rust|Rust|RUST|MSRV)[^0-9]{0,40}$$v" -- '*.md' >&2 || true; \
+			status=1; \
+		fi; \
+	done; \
+	exit $$status
 .PHONY: check
 check:
 	cargo check

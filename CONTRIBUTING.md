@@ -17,7 +17,7 @@ Thank you for your interest in contributing to the Rust SDK for mcpd plugins!
 
 ### Prerequisites
 
-- Rust 1.83 or later
+- Rust 1.85 or later
 - `cargo` and `rustup`
 - `protoc`, the protobuf compiler, which `make all` needs to regenerate
   the code and compare it against the vendored schema
@@ -66,7 +66,8 @@ make lint
 # Format code.
 make fmt
 
-# Both are run automatically by `make all`.
+# `make all` runs the linter and checks formatting, but never rewrites
+# files, so run `make fmt` yourself.
 ```
 
 ## Code Style

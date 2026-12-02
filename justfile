@@ -17,6 +17,28 @@ fmt:
 fmt-check:
     cargo fmt --check
 
+# Check the documented minimum Rust version matches the declared one.
+msrv-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    msrv="$(sed -n 's/^rust-version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml)"
+    if [ -z "$msrv" ]; then
+        echo "Cargo.toml declares no rust-version" >&2
+        exit 1
+    fi
+    # NOTE: Compare the captured version as a string. Matching it as a pattern
+    # against the whole grep output lets a line number stand in for a version.
+    status=0
+    versions=$(git grep -hIoE '(rust|Rust|RUST|MSRV)[^0-9]{0,40}[0-9]+\.[0-9]+' -- '*.md' \
+        | grep -oE '[0-9]+\.[0-9]+$' | sort -u || true)
+    for v in $versions; do
+        if [ "$v" != "$msrv" ]; then
+            echo "documentation states Rust $v, but the manifest declares $msrv:" >&2
+            git grep -nIE "(rust|Rust|RUST|MSRV)[^0-9]{0,40}$v" -- '*.md' >&2 || true
+            status=1
+        fi
+    done
+    exit $status
 # Run clippy linter.
 lint:
     cargo clippy --all-targets --all-features -- -D warnings
@@ -142,7 +164,7 @@ deny:
     cargo deny check
 
 # Run all checks (format, lint, pinning, dependencies, test).
-ci: fmt-check lint codegen-check pin-check deny audit test
+ci: fmt-check lint msrv-check codegen-check pin-check deny audit test
 
 # Clean build artifacts.
 clean:
@@ -165,4 +187,4 @@ install-musl:
 pre-commit: fmt lint test
 
 # Build everything (lib, examples, tests) and check the generated code.
-all: codegen-check build examples test
+all: fmt-check lint msrv-check codegen-check build examples test
