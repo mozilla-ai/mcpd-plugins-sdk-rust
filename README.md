@@ -24,7 +24,7 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-mcpd-plugins-sdk = "0.0" # any 0.0.x
+mcpd-plugins-sdk = "0.1" # any 0.1.x
 tokio = { version = "1", features = ["full"] }
 tonic = "0.12"
 ```
