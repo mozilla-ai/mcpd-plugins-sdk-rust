@@ -18,7 +18,7 @@ tokio-stream = "0.1"
 
 # Protocol buffers.
 prost = "0.13"
-prost-types = "0.13"
+prost-types = "0.14"
 
 # Error handling.
 thiserror = "2.0"
