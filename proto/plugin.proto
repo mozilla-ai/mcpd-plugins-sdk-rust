@@ -4,11 +4,11 @@ package mozilla.mcpd.plugins.v1;
 
 // Go Option: This option tells the Go compiler where to find the generated code.
 // This is what plugin developers writing in Go will reference.
-option go_package = "github.com/mozilla-ai/mcpd-plugins-sdk-go/pkg/plugins/v1;v1";
+option go_package = "github.com/mozilla-ai/mcpd-plugins-sdk-go/pkg/plugins/v1;mcpdpluginsv1";
 
 // C# Option: Defines the namespace for the generated classes.
 // This is the namespace developers using the C# plugin SDK will reference.
-option csharp_namespace = "MozillaAI.Mcpd.Plugins.V1"; 
+option csharp_namespace = "MozillaAI.Mcpd.Plugins.V1";
 
 import "google/protobuf/empty.proto";
 
@@ -33,27 +33,145 @@ message Capabilities {
   repeated Flow flows = 1;
 }
 
+// HeaderValues carries every value of one HTTP header.
+// The values stay in the order a sender wrote them, because HTTP gives the order of one name's values meaning.
+// An entry holding no values means the same as no entry.
+//
+// NOTE: Every header name in this contract is case-insensitive, as in HTTP.
+// A map key is case-sensitive, so a receiver must fold a name's case before it looks one up.
+// A sender must not send two spellings of one name.
+message HeaderValues {
+  repeated string values = 1;
+}
+
 // HTTPRequest represents an HTTP request for plugin processing.
 message HTTPRequest {
   string method = 1;
   string url = 2;
   string path = 3;
-  map<string, string> headers = 4;  // Simplified: first value only per header
+
+  // First value of each header.
+  // NOTE: A name with more than one value appears here with its first value only.
+  // A reader that needs every value reads header_values.
+  // A name here follows the case rule on HeaderValues.
+  map<string, string> headers = 4;
+
   bytes body = 5;
   string remote_addr = 6;
   string request_uri = 7;
+
+  // Every value of each header.
+  // A name in this field overrides the same name in headers.
+  // A name only in headers keeps the value headers gives it.
+  // NOTE: A sender should set both fields for every name, so a reader that knows only headers
+  // still works.
+  map<string, HeaderValues> header_values = 8;
+}
+
+// RequestChange describes a modification a plugin makes to a request.
+// An unset field leaves that part of the request unchanged, so an empty message changes nothing.
+// The type carries only headers and a body, so a change the host cannot apply is unrepresentable.
+message RequestChange {
+  // Headers to add or overwrite, with every value of each name.
+  // An entry holding no values changes nothing, so a removal goes in remove_headers.
+  // NOTE: A host owns message framing and its own protocol headers, so it drops a reserved header a
+  // plugin sets, such as Content-Length or Transfer-Encoding.
+  map<string, HeaderValues> set_headers = 1;
+
+  // Names of headers to remove.
+  // NOTE: The host removes these before applying set_headers, so a name in both ends up set.
+  // The host ignores a reserved name here, as it does in set_headers, because removing one would
+  // strip message framing.
+  repeated string remove_headers = 2;
+
+  // Replacement body.
+  // A present, zero-length value clears the body.
+  // NOTE: The host sets Content-Length after a body change, so a plugin must not set it.
+  optional bytes body = 3;
+}
+
+// ResponseChange describes a modification a plugin makes to a response.
+// An unset field leaves that part of the response unchanged, so an empty message changes nothing.
+message ResponseChange {
+  // Replacement status code, in the range 200 to 599.
+  // NOTE: The host keeps the upstream status code for a value outside that range, because a
+  // modification has a valid status code to fall back to.
+  optional int32 status_code = 1;
+
+  // Headers to add or overwrite, with every value of each name.
+  // An entry holding no values changes nothing, so a removal goes in remove_headers.
+  // NOTE: A host owns message framing and its own protocol headers, so it drops a reserved header a
+  // plugin sets, such as Content-Length or Transfer-Encoding.
+  map<string, HeaderValues> set_headers = 2;
+
+  // Names of headers to remove.
+  // NOTE: The host removes these before applying set_headers, so a name in both ends up set.
+  // The host ignores a reserved name here, as it does in set_headers, because removing one would
+  // strip message framing.
+  repeated string remove_headers = 3;
+
+  // Replacement body.
+  // A present, zero-length value clears the body.
+  // NOTE: The host sets Content-Length after a body change, so a plugin must not set it.
+  optional bytes body = 4;
 }
 
 // HTTPResponse represents an HTTP response from plugin processing.
+//
+// The continue field selects how the host reads the rest of the message.
+// The response fields are status_code, headers, header_values and body.
+// The change fields are modified_request, request_change and response_change.
+//
+// When a plugin replies with continue false, the response fields are the response to send and the
+// host discards the change fields.
+// A short-circuit ends the exchange, so the host stops the pipeline, and on the request flow the
+// response flow does not run.
+//
+// When a plugin replies with continue true, the host ignores the response fields in that reply and
+// applies only the change field for the current flow.
+// A change field returned on the other flow is discarded.
+// A plugin that returns neither change field makes no modification.
+// Where a plugin sets both request_change and modified_request, request_change replaces
+// modified_request in full.
+//
+// HandleResponse receives this message carrying the handler's response, with continue
+// true and no change field set.
+//
+// NOTE: A plugin that replies with continue false must set status_code in the range 200 to 599,
+// because the field has implicit presence and a zero value is indistinguishable from an unset one.
+// The host sends 500 for a value outside that range, because a rejection has no valid status code
+// to fall back to.
 message HTTPResponse {
   int32 status_code = 1;
+
+  // First value of each header.
+  // NOTE: A name with more than one value appears here with its first value only.
+  // A reader that needs every value reads header_values.
+  // A name here follows the case rule on HeaderValues.
   map<string, string> headers = 2;
+
   bytes body = 3;
   bool continue = 4;  // If true, continue to next plugin/handler; if false, short-circuit
 
-  // Optional modified request for plugins that want to transform the incoming request.
-  // When set, contains the modified version of the request that was processed.
-  HTTPRequest modified_request = 5;
+  // Deprecated: use request_change.
+  // This field carries a whole request, including parts the host cannot apply to a routed
+  // request, so a plugin cannot tell which of its edits took effect.
+  // NOTE: A plugin that targets hosts on either side of the change should set request_change as
+  // well, which replaces this field in full.
+  HTTPRequest modified_request = 5 [deprecated = true];
+
+  // Modification to apply to the request on the request flow.
+  RequestChange request_change = 6;
+
+  // Modification to apply to the response on the response flow.
+  ResponseChange response_change = 7;
+
+  // Every value of each header.
+  // A name in this field overrides the same name in headers.
+  // A name only in headers keeps the value headers gives it.
+  // NOTE: A sender should set both fields for every name, so a reader that knows only headers
+  // still works.
+  map<string, HeaderValues> header_values = 8;
 }
 
 // TelemetryConfig provides OpenTelemetry configuration.
@@ -71,6 +189,12 @@ message PluginConfig {
 }
 
 // Plugin service.
+// The host decides whether it applies a change a plugin returns.
+// Where it applies changes, it runs the plugins in order, so each plugin sees the result of the
+// plugin before it.
+// Where it runs plugins concurrently, every plugin sees the same input and the host applies no change.
+//
+// NOTE: Nothing in this contract tells a plugin whether its change applies, so a host may discard one.
 service Plugin {
   // Lifecycle
   rpc Configure(PluginConfig) returns (google.protobuf.Empty);

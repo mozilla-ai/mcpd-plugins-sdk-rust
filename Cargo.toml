@@ -1,6 +1,6 @@
 [package]
 name = "mcpd-plugins-sdk"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
 authors = ["Mozilla AI"]
@@ -39,7 +39,6 @@ http = "1.0"
 
 [build-dependencies]
 tonic-build = "0.12"
-ureq = "2.10"
 
 [dev-dependencies]
 tokio-test = "0.4"

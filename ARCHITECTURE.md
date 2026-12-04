@@ -43,9 +43,9 @@ src/
 
 ### generated/
 
-Auto-generated protobuf and gRPC code:
-- Downloaded from mcpd-proto repository at build time
-- Compiled from [`plugin.proto`](https://github.com/mozilla-ai/mcpd-proto/blob/main/plugins/v1/plugin.proto) using tonic-build
+Generated protobuf and gRPC code, vendored in this repository:
+- Generated from `proto/plugin.proto` by `tonic-build`
+- Regenerated deliberately, never during an ordinary build
 - Contains message types and service traits
 
 ### constants.rs
@@ -96,12 +96,12 @@ HttpResponse {
 }
 ```
 
-### 2. Build-Time Proto Download
+### 2. Vendored Proto and Generated Code
 
 The `build.rs` script:
-- Downloads proto files from `mcpd-proto` [repository](https://github.com/mozilla-ai/mcpd-proto)
-- Generates Rust code with `tonic-build`
-- Ensures reproducible builds
+- Compiles the vendored `proto/plugin.proto` with `tonic-build`
+- Skips compilation while the generated code is present, so an ordinary build needs no `protoc`
+- Never accesses the network
 
 ### 3. Cross-Platform Support
 
@@ -141,8 +141,8 @@ https://github.com/mozilla-ai/mcpd-plugins-sdk-dotnet
 ## Performance Characteristics
 
 ### Compilation
-- Proto files downloaded and compiled once
-- Generated code cached in `src/generated/`
+- Generated code is vendored in `src/generated/` and compiled with the crate
+- Protobuf compilation runs only when codegen is requested
 - Incremental compilation supported
 
 ### Runtime
@@ -236,10 +236,7 @@ Following semantic versioning:
 - Minor versions: New features, backward compatible
 - Major versions: Breaking changes
 
-Proto version updates handled via environment variable:
-```bash
-PROTO_VERSION=v2 cargo build
-```
+The vendored proto is pinned by `PROTO_VERSION` and updated deliberately with `just update-proto`, never during a build.
 
 ## References
 

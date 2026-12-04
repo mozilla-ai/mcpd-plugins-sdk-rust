@@ -20,6 +20,18 @@ pub struct Capabilities {
     #[prost(enumeration = "Flow", repeated, tag = "1")]
     pub flows: ::prost::alloc::vec::Vec<i32>,
 }
+/// HeaderValues carries every value of one HTTP header.
+/// The values stay in the order a sender wrote them, because HTTP gives the order of one name's values meaning.
+/// An entry holding no values means the same as no entry.
+///
+/// NOTE: Every header name in this contract is case-insensitive, as in HTTP.
+/// A map key is case-sensitive, so a receiver must fold a name's case before it looks one up.
+/// A sender must not send two spellings of one name.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct HeaderValues {
+    #[prost(string, repeated, tag = "1")]
+    pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
 /// HTTPRequest represents an HTTP request for plugin processing.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct HttpRequest {
@@ -29,7 +41,10 @@ pub struct HttpRequest {
     pub url: ::prost::alloc::string::String,
     #[prost(string, tag = "3")]
     pub path: ::prost::alloc::string::String,
-    /// Simplified: first value only per header
+    /// First value of each header.
+    /// NOTE: A name with more than one value appears here with its first value only.
+    /// A reader that needs every value reads header_values.
+    /// A name here follows the case rule on HeaderValues.
     #[prost(map = "string, string", tag = "4")]
     pub headers: ::std::collections::HashMap<
         ::prost::alloc::string::String,
@@ -41,12 +56,106 @@ pub struct HttpRequest {
     pub remote_addr: ::prost::alloc::string::String,
     #[prost(string, tag = "7")]
     pub request_uri: ::prost::alloc::string::String,
+    /// Every value of each header.
+    /// A name in this field overrides the same name in headers.
+    /// A name only in headers keeps the value headers gives it.
+    /// NOTE: A sender should set both fields for every name, so a reader that knows only headers
+    /// still works.
+    #[prost(map = "string, message", tag = "8")]
+    pub header_values: ::std::collections::HashMap<
+        ::prost::alloc::string::String,
+        HeaderValues,
+    >,
+}
+/// RequestChange describes a modification a plugin makes to a request.
+/// An unset field leaves that part of the request unchanged, so an empty message changes nothing.
+/// The type carries only headers and a body, so a change the host cannot apply is unrepresentable.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct RequestChange {
+    /// Headers to add or overwrite, with every value of each name.
+    /// An entry holding no values changes nothing, so a removal goes in remove_headers.
+    /// NOTE: A host owns message framing and its own protocol headers, so it drops a reserved header a
+    /// plugin sets, such as Content-Length or Transfer-Encoding.
+    #[prost(map = "string, message", tag = "1")]
+    pub set_headers: ::std::collections::HashMap<
+        ::prost::alloc::string::String,
+        HeaderValues,
+    >,
+    /// Names of headers to remove.
+    /// NOTE: The host removes these before applying set_headers, so a name in both ends up set.
+    /// The host ignores a reserved name here, as it does in set_headers, because removing one would
+    /// strip message framing.
+    #[prost(string, repeated, tag = "2")]
+    pub remove_headers: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Replacement body.
+    /// A present, zero-length value clears the body.
+    /// NOTE: The host sets Content-Length after a body change, so a plugin must not set it.
+    #[prost(bytes = "vec", optional, tag = "3")]
+    pub body: ::core::option::Option<::prost::alloc::vec::Vec<u8>>,
+}
+/// ResponseChange describes a modification a plugin makes to a response.
+/// An unset field leaves that part of the response unchanged, so an empty message changes nothing.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ResponseChange {
+    /// Replacement status code, in the range 200 to 599.
+    /// NOTE: The host keeps the upstream status code for a value outside that range, because a
+    /// modification has a valid status code to fall back to.
+    #[prost(int32, optional, tag = "1")]
+    pub status_code: ::core::option::Option<i32>,
+    /// Headers to add or overwrite, with every value of each name.
+    /// An entry holding no values changes nothing, so a removal goes in remove_headers.
+    /// NOTE: A host owns message framing and its own protocol headers, so it drops a reserved header a
+    /// plugin sets, such as Content-Length or Transfer-Encoding.
+    #[prost(map = "string, message", tag = "2")]
+    pub set_headers: ::std::collections::HashMap<
+        ::prost::alloc::string::String,
+        HeaderValues,
+    >,
+    /// Names of headers to remove.
+    /// NOTE: The host removes these before applying set_headers, so a name in both ends up set.
+    /// The host ignores a reserved name here, as it does in set_headers, because removing one would
+    /// strip message framing.
+    #[prost(string, repeated, tag = "3")]
+    pub remove_headers: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Replacement body.
+    /// A present, zero-length value clears the body.
+    /// NOTE: The host sets Content-Length after a body change, so a plugin must not set it.
+    #[prost(bytes = "vec", optional, tag = "4")]
+    pub body: ::core::option::Option<::prost::alloc::vec::Vec<u8>>,
 }
 /// HTTPResponse represents an HTTP response from plugin processing.
+///
+/// The continue field selects how the host reads the rest of the message.
+/// The response fields are status_code, headers, header_values and body.
+/// The change fields are modified_request, request_change and response_change.
+///
+/// When a plugin replies with continue false, the response fields are the response to send and the
+/// host discards the change fields.
+/// A short-circuit ends the exchange, so the host stops the pipeline, and on the request flow the
+/// response flow does not run.
+///
+/// When a plugin replies with continue true, the host ignores the response fields in that reply and
+/// applies only the change field for the current flow.
+/// A change field returned on the other flow is discarded.
+/// A plugin that returns neither change field makes no modification.
+/// Where a plugin sets both request_change and modified_request, request_change replaces
+/// modified_request in full.
+///
+/// HandleResponse receives this message carrying the handler's response, with continue
+/// true and no change field set.
+///
+/// NOTE: A plugin that replies with continue false must set status_code in the range 200 to 599,
+/// because the field has implicit presence and a zero value is indistinguishable from an unset one.
+/// The host sends 500 for a value outside that range, because a rejection has no valid status code
+/// to fall back to.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct HttpResponse {
     #[prost(int32, tag = "1")]
     pub status_code: i32,
+    /// First value of each header.
+    /// NOTE: A name with more than one value appears here with its first value only.
+    /// A reader that needs every value reads header_values.
+    /// A name here follows the case rule on HeaderValues.
     #[prost(map = "string, string", tag = "2")]
     pub headers: ::std::collections::HashMap<
         ::prost::alloc::string::String,
@@ -57,10 +166,30 @@ pub struct HttpResponse {
     /// If true, continue to next plugin/handler; if false, short-circuit
     #[prost(bool, tag = "4")]
     pub r#continue: bool,
-    /// Optional modified request for plugins that want to transform the incoming request.
-    /// When set, contains the modified version of the request that was processed.
+    /// Deprecated: use request_change.
+    /// This field carries a whole request, including parts the host cannot apply to a routed
+    /// request, so a plugin cannot tell which of its edits took effect.
+    /// NOTE: A plugin that targets hosts on either side of the change should set request_change as
+    /// well, which replaces this field in full.
+    #[deprecated]
     #[prost(message, optional, tag = "5")]
     pub modified_request: ::core::option::Option<HttpRequest>,
+    /// Modification to apply to the request on the request flow.
+    #[prost(message, optional, tag = "6")]
+    pub request_change: ::core::option::Option<RequestChange>,
+    /// Modification to apply to the response on the response flow.
+    #[prost(message, optional, tag = "7")]
+    pub response_change: ::core::option::Option<ResponseChange>,
+    /// Every value of each header.
+    /// A name in this field overrides the same name in headers.
+    /// A name only in headers keeps the value headers gives it.
+    /// NOTE: A sender should set both fields for every name, so a reader that knows only headers
+    /// still works.
+    #[prost(map = "string, message", tag = "8")]
+    pub header_values: ::std::collections::HashMap<
+        ::prost::alloc::string::String,
+        HeaderValues,
+    >,
 }
 /// TelemetryConfig provides OpenTelemetry configuration.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -165,6 +294,12 @@ pub mod plugin_server {
         ) -> std::result::Result<tonic::Response<super::HttpResponse>, tonic::Status>;
     }
     /// Plugin service.
+    /// The host decides whether it applies a change a plugin returns.
+    /// Where it applies changes, it runs the plugins in order, so each plugin sees the result of the
+    /// plugin before it.
+    /// Where it runs plugins concurrently, every plugin sees the same input and the host applies no change.
+    ///
+    /// NOTE: Nothing in this contract tells a plugin whether its change applies, so a host may discard one.
     #[derive(Debug)]
     pub struct PluginServer<T> {
         inner: Arc<T>,

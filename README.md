@@ -1,7 +1,7 @@
 # mcpd-plugins-sdk-rust
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Rust Version](https://img.shields.io/badge/rust-1.83%2B-orange.svg)](https://www.rust-lang.org)
+[![Rust Version](https://img.shields.io/badge/rust-1.85%2B-orange.svg)](https://www.rust-lang.org)
 
 Rust SDK for building [mcpd](https://github.com/mozilla-ai/mcpd) plugins.
 
@@ -24,7 +24,7 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-mcpd-plugins-sdk = "0.0" # any 0.0.x
+mcpd-plugins-sdk = "0.1" # any 0.1.x
 tokio = { version = "1", features = ["full"] }
 tonic = "0.12"
 ```
@@ -34,9 +34,11 @@ tonic = "0.12"
 Create a simple plugin that adds a custom header:
 
 ```rust
+use std::collections::HashMap;
+
 use mcpd_plugins_sdk::{
-    Plugin, serve, Metadata, Capabilities, HttpRequest, HttpResponse,
-    FLOW_REQUEST,
+    Plugin, serve, Metadata, Capabilities, HeaderValues, HttpRequest, HttpResponse,
+    RequestChange, FLOW_REQUEST,
 };
 use tonic::{Request, Response, Status};
 
@@ -71,14 +73,31 @@ impl Plugin for MyPlugin {
     ) -> Result<Response<HttpResponse>, Status> {
         let mut req = request.into_inner();
 
-        // Add custom header.
-        req.headers.insert("X-My-Plugin".to_string(), "processed".to_string());
+        // A change names only what it alters.
+        let mut set_headers = HashMap::new();
+        set_headers.insert(
+            "X-My-Plugin".to_string(),
+            HeaderValues { values: vec!["processed".to_string()] },
+        );
 
-        Ok(Response::new(HttpResponse {
+        // NOTE: A host that predates request_change reads only the
+        // whole-request field, so the same edit has to go in both.
+        for (name, header) in &set_headers {
+            req.headers.insert(name.clone(), header.values.join(","));
+            req.header_values.insert(name.clone(), header.clone());
+        }
+
+        #[allow(deprecated)]
+        let response = HttpResponse {
             r#continue: true,
+            request_change: Some(RequestChange {
+                set_headers,
+                ..Default::default()
+            }),
             modified_request: Some(req),
             ..Default::default()
-        }))
+        };
+        Ok(Response::new(response))
     }
 }
 
@@ -188,14 +207,31 @@ async fn handle_request(&self, request: Request<HttpRequest>) -> Result<Response
 async fn handle_request(&self, request: Request<HttpRequest>) -> Result<Response<HttpResponse>, Status> {
     let mut req = request.into_inner();
 
-    // Modify the request.
-    req.headers.insert("X-Custom".to_string(), "value".to_string());
+    // Set one header. Everything not named here is left alone.
+    let mut set_headers = HashMap::new();
+    set_headers.insert(
+        "X-Custom".to_string(),
+        HeaderValues { values: vec!["value".to_string()] },
+    );
 
-    Ok(Response::new(HttpResponse {
+    // NOTE: A host that predates request_change reads only the whole-request
+    // field, so the same edit has to go in both.
+    for (name, header) in &set_headers {
+        req.headers.insert(name.clone(), header.values.join(","));
+        req.header_values.insert(name.clone(), header.clone());
+    }
+
+    #[allow(deprecated)]
+    let response = HttpResponse {
         r#continue: true,
+        request_change: Some(RequestChange {
+            set_headers,
+            ..Default::default()
+        }),
         modified_request: Some(req),
         ..Default::default()
-    }))
+    };
+    Ok(Response::new(response))
 }
 ```
 
@@ -377,17 +413,21 @@ See the [examples](examples/) directory for complete integration test patterns.
 
 ## Protocol Buffers
 
-The SDK automatically downloads and compiles protocol buffers from the [mcpd-proto](https://github.com/mozilla-ai/mcpd-proto) repository during the build process.
+The protobuf definition and the generated Rust code are both vendored in this repository, under `proto/` and `src/generated/`. Building this crate compiles neither, so it needs no network access and no `protoc`.
 
-To use a specific proto version:
+The vendored proto is pinned to the [mcpd-proto](https://github.com/mozilla-ai/mcpd-proto) tag recorded in `PROTO_VERSION`. To move the pin to a different tag:
 
 ```bash
-PROTO_VERSION=v0.0.3 cargo build
+PROTO_VERSION=<tag> just update-proto
 ```
+
+Two checks guard the vendored files. `just codegen-check` confirms the generated code matches the vendored proto, and `just pin-check` confirms the vendored proto matches the tag in `PROTO_VERSION`. Regenerating needs `protoc`; `pin-check` needs network access instead. Neither check reports that a newer tag exists upstream, because moving the pin is a deliberate act.
+
+Regenerating removes the generated file before rebuilding. If the rebuild fails, restore it with `git checkout -- src/generated/`.
 
 ## Rust Version Policy
 
-This crate requires Rust 1.83 or later. We follow a conservative MSRV policy and will clearly communicate any MSRV bumps.
+This crate requires Rust 1.85 or later. We follow a conservative MSRV policy and will clearly communicate any MSRV bumps.
 
 ## Contributing
 

@@ -3,8 +3,11 @@
 //! This demonstrates the minimal implementation of a plugin that processes
 //! HTTP requests and adds custom metadata.
 
+use std::collections::HashMap;
+
 use mcpd_plugins_sdk::{
-    serve, Capabilities, HttpRequest, HttpResponse, Metadata, Plugin, FLOW_REQUEST,
+    serve, Capabilities, HeaderValues, HttpRequest, HttpResponse, Metadata, Plugin, RequestChange,
+    FLOW_REQUEST,
 };
 use tonic::{Request, Response, Status};
 
@@ -40,20 +43,40 @@ impl Plugin for SimplePlugin {
         // Log the request.
         tracing::info!("Processing {} request to {}", req.method, req.path);
 
-        // Add custom header.
-        req.headers
-            .insert("X-Simple-Plugin".to_string(), "processed".to_string());
-        req.headers.insert(
+        // Name only the headers this plugin sets, so the host applies nothing else.
+        let mut set_headers = HashMap::new();
+        set_headers.insert(
+            "X-Simple-Plugin".to_string(),
+            HeaderValues {
+                values: vec!["processed".to_string()],
+            },
+        );
+        set_headers.insert(
             "X-Plugin-Version".to_string(),
-            env!("CARGO_PKG_VERSION").to_string(),
+            HeaderValues {
+                values: vec![env!("CARGO_PKG_VERSION").to_string()],
+            },
         );
 
-        // Return modified request.
-        Ok(Response::new(HttpResponse {
+        // NOTE: A host that predates request_change reads only the whole-request
+        // field, so the same edit has to go in both. Each name is set in headers
+        // as well, for a reader that knows only that field.
+        for (name, header) in &set_headers {
+            req.headers.insert(name.clone(), header.values.join(","));
+            req.header_values.insert(name.clone(), header.clone());
+        }
+
+        #[allow(deprecated)]
+        let response = HttpResponse {
             r#continue: true,
+            request_change: Some(RequestChange {
+                set_headers,
+                ..Default::default()
+            }),
             modified_request: Some(req),
             ..Default::default()
-        }))
+        };
+        Ok(Response::new(response))
     }
 }
 

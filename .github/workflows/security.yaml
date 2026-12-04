@@ -8,24 +8,69 @@ on:
   schedule:
     # Run security checks daily at 00:00 UTC.
     - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  deny:
-    name: Cargo Deny
+  policy:
+    name: Dependency Policy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Install protoc
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
-      - uses: EmbarkStudios/cargo-deny-action@76cd80eb775d7bbbd2d80292136d74d39e1b4918 # v2.0.14
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
+          command: check bans licenses sources
           arguments: --all-features
 
-  audit:
-    name: Security Audit
+  advisories:
+    name: Dependency Advisories
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+      - name: Decide whether this run checks advisories
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # An advisory is published independently of this repository, so one
+          # that appears upstream must not fail a pull request that did not
+          # change the dependency graph. One a pull request introduces must.
+          # NOTE: The comparison is against the merge base. Comparing the two
+          # tips instead reports a lockfile the base branch changed as though
+          # this pull request had changed it.
+          run=true
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- Cargo.toml Cargo.lock)"
+            if [ -z "$changed" ]; then
+              run=false
+              echo "This pull request leaves the dependency graph alone."
+            else
+              echo "This pull request changes: $changed"
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
       - name: Install protoc
+        if: steps.gate.outputs.run == 'true'
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        if: steps.gate.outputs.run == 'true'
+        with:
+          command: check advisories
+          arguments: --all-features
       - uses: actions-rust-lang/audit@410bbe6de17ca06c0a60070cca18c88b485ca5a1 # v1.2.6
+        if: steps.gate.outputs.run == 'true'
+        with:
+          # An unmaintained or unsound crate fails this step just as a
+          # vulnerability does, which matches the advisory check beside it.
+          denyWarnings: true
+          # The job holds no write scope, so filing an issue would fail without
+          # reporting that it failed. A failed job is the signal.
+          createIssues: false

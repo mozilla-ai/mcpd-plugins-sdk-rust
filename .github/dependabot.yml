@@ -1,0 +1,36 @@
+version: 2
+
+updates:
+  # The lockfile is committed, so a dependency moves only by a commit.
+  # NOTE: Without the allow entry below, only a dependency named in the
+  # manifest is offered an update, and the advisories that prompted this
+  # configuration were both on crates the manifest does not name.
+  # These are deliberately not grouped, so that one update can be merged or
+  # reverted without the others.
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-type: all
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 7
+
+  # NOTE: An update here is generated from an upstream tag, so a moved tag
+  # arrives looking routine. Read what the new commit contains before merging.
+  # NOTE: The rust-toolchain pin names a branch head rather than a release, so
+  # no newer tag exists to offer and that one pin stays where it is. Moving it
+  # to the v1 tag breaks every step that does not pass a toolchain input,
+  # because the input has no default there.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      actions:
+        patterns:
+          - "*"
+    cooldown:
+      default-days: 7

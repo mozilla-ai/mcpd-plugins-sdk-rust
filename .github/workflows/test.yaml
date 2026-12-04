@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
@@ -22,14 +25,16 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Determine Rust version
         id: rust-version
+        env:
+          MATRIX_RUST: ${{ matrix.rust }}
         run: |
-          if [ "${{ matrix.rust }}" = "msrv" ]; then
+          if [ "$MATRIX_RUST" = "msrv" ]; then
             MSRV=$(grep '^rust-version' Cargo.toml | sed 's/.*"\(.*\)"/\1/')
             echo "toolchain=${MSRV}" >> "$GITHUB_OUTPUT"
           else
-            echo "toolchain=${{ matrix.rust }}" >> "$GITHUB_OUTPUT"
+            echo "toolchain=$MATRIX_RUST" >> "$GITHUB_OUTPUT"
           fi
-      - uses: dtolnay/rust-toolchain@stable # Action's stable branch. No SHA pinning - repo doesn't publish releases.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: ${{ steps.rust-version.outputs.toolchain }}
       - name: Install protoc (Ubuntu)
@@ -39,6 +44,6 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install protobuf
       - name: Run tests
-        run: cargo test --all-features
+        run: cargo test --locked --all-features
       - name: Run doc tests
-        run: cargo test --doc --all-features
+        run: cargo test --locked --doc --all-features
