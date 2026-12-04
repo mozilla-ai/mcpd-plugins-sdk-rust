@@ -12,7 +12,7 @@ categories = ["web-programming", "api-bindings"]
 
 [dependencies]
 # gRPC and async runtime.
-tonic = "0.12"
+tonic = "0.14"
 tokio = { version = "1.35", features = ["full"] }
 tokio-stream = "0.1"
 
