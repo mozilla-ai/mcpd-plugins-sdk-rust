@@ -52,10 +52,18 @@ impl Plugin for Tagger {
 }
 
 fn incoming() -> HttpRequest {
+    // NOTE: The schema asks a sender to set both header views for every name,
+    // so a request carrying only one is not the shape a host sends.
     HttpRequest {
         method: "POST".to_string(),
         path: "/submit".to_string(),
         headers: HashMap::from([("Content-Type".to_string(), "application/json".to_string())]),
+        header_values: HashMap::from([(
+            "Content-Type".to_string(),
+            HeaderValues {
+                values: vec!["application/json".to_string()],
+            },
+        )]),
         body: b"{}".to_vec(),
         ..Default::default()
     }
@@ -125,6 +133,13 @@ async fn the_whole_request_carries_the_same_edit() {
             modified.headers.get(name),
             Some(value),
             "a transform must not drop the header {name} it was given"
+        );
+    }
+    for (name, header) in &original.header_values {
+        assert_eq!(
+            modified.header_values.get(name),
+            Some(header),
+            "a transform must not drop the multi-valued view of {name}"
         );
     }
     assert_eq!(modified.method, original.method);
