@@ -42,9 +42,12 @@ jobs:
           # An advisory is published independently of this repository, so one
           # that appears upstream must not fail a pull request that did not
           # change the dependency graph. One a pull request introduces must.
+          # NOTE: The comparison is against the merge base. Comparing the two
+          # tips instead reports a lockfile the base branch changed as though
+          # this pull request had changed it.
           run=true
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            changed="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- Cargo.toml Cargo.lock)"
+            changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- Cargo.toml Cargo.lock)"
             if [ -z "$changed" ]; then
               run=false
               echo "This pull request leaves the dependency graph alone."
