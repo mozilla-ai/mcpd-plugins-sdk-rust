@@ -1,7 +1,7 @@
 # mcpd-plugins-sdk-rust
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Rust Version](https://img.shields.io/badge/rust-1.85%2B-orange.svg)](https://www.rust-lang.org)
+[![Rust Version](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](https://www.rust-lang.org)
 
 Rust SDK for building [mcpd](https://github.com/mozilla-ai/mcpd) plugins.
 
@@ -26,7 +26,7 @@ Add this to your `Cargo.toml`:
 [dependencies]
 mcpd-plugins-sdk = "0.1" # any 0.1.x
 tokio = { version = "1", features = ["full"] }
-tonic = "0.12"
+tonic = "0.14"
 ```
 
 ### Minimal Plugin Example
@@ -427,7 +427,7 @@ Regenerating removes the generated file before rebuilding. If the rebuild fails,
 
 ## Rust Version Policy
 
-This crate requires Rust 1.85 or later. We follow a conservative MSRV policy and will clearly communicate any MSRV bumps.
+This crate requires Rust 1.88 or later. We follow a conservative MSRV policy and will clearly communicate any MSRV bumps.
 
 ## Contributing
 

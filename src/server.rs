@@ -86,12 +86,13 @@ pub async fn serve<P: Plugin>(plugin: P, args: Option<Vec<String>>) -> Result<()
 async fn serve_unix<S>(service: S, address: &str) -> Result<()>
 where
     S: tonic::codegen::Service<
-            http::Request<tonic::body::BoxBody>,
-            Response = http::Response<tonic::body::BoxBody>,
+            http::Request<tonic::body::Body>,
+            Response = http::Response<tonic::body::Body>,
             Error = std::convert::Infallible,
         > + tonic::server::NamedService
         + Clone
         + Send
+        + Sync
         + 'static,
     S::Future: Send + 'static,
 {
@@ -130,12 +131,13 @@ where
 async fn serve_unix<S>(_service: S, _address: &str) -> Result<()>
 where
     S: tonic::codegen::Service<
-            http::Request<tonic::body::BoxBody>,
-            Response = http::Response<tonic::body::BoxBody>,
+            http::Request<tonic::body::Body>,
+            Response = http::Response<tonic::body::Body>,
             Error = std::convert::Infallible,
         > + tonic::server::NamedService
         + Clone
         + Send
+        + Sync
         + 'static,
     S::Future: Send + 'static,
 {
@@ -147,12 +149,13 @@ where
 async fn serve_tcp<S>(service: S, address: &str) -> Result<()>
 where
     S: tonic::codegen::Service<
-            http::Request<tonic::body::BoxBody>,
-            Response = http::Response<tonic::body::BoxBody>,
+            http::Request<tonic::body::Body>,
+            Response = http::Response<tonic::body::Body>,
             Error = std::convert::Infallible,
         > + tonic::server::NamedService
         + Clone
         + Send
+        + Sync
         + 'static,
     S::Future: Send + 'static,
 {

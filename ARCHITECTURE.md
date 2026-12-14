@@ -44,7 +44,7 @@ src/
 ### generated/
 
 Generated protobuf and gRPC code, vendored in this repository:
-- Generated from `proto/plugin.proto` by `tonic-build`
+- Generated from `proto/plugin.proto` by `tonic-prost-build`
 - Regenerated deliberately, never during an ordinary build
 - Contains message types and service traits
 
@@ -99,7 +99,7 @@ HttpResponse {
 ### 2. Vendored Proto and Generated Code
 
 The `build.rs` script:
-- Compiles the vendored `proto/plugin.proto` with `tonic-build`
+- Compiles the vendored `proto/plugin.proto` with `tonic-prost-build`
 - Skips compilation while the generated code is present, so an ordinary build needs no `protoc`
 - Never accesses the network
 

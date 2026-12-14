@@ -22,7 +22,7 @@
 //! [dependencies]
 //! mcpd-plugins-sdk = "0.1"
 //! tokio = { version = "1", features = ["full"] }
-//! tonic = "0.12"
+//! tonic = "0.14"
 //! ```
 //!
 //! Create a simple plugin:

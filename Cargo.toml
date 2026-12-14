@@ -2,7 +2,7 @@
 name = "mcpd-plugins-sdk"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.88"
 authors = ["Mozilla AI"]
 license = "Apache-2.0"
 description = "Rust SDK for building mcpd plugins"
@@ -12,12 +12,15 @@ categories = ["web-programming", "api-bindings"]
 
 [dependencies]
 # gRPC and async runtime.
-tonic = "0.12"
+# NOTE: tonic 0.14 moved its prost codec into tonic-prost, so the generated
+# code needs that crate at runtime as well as the build-time generator.
+tonic = "0.14"
+tonic-prost = "0.14"
 tokio = { version = "1.35", features = ["full"] }
 tokio-stream = "0.1"
 
 # Protocol buffers.
-prost = "0.13"
+prost = "0.14"
 prost-types = "0.14"
 
 # Error handling.
@@ -38,7 +41,7 @@ clap = { version = "4.5", features = ["derive"] }
 http = "1.0"
 
 [build-dependencies]
-tonic-build = "0.12"
+tonic-prost-build = "0.14"
 
 [dev-dependencies]
 tokio-test = "0.4"
