@@ -555,7 +555,7 @@ dependencies = [
  "anyhow",
  "clap",
  "http",
- "prost 0.13.5",
+ "prost 0.14.6",
  "prost-types 0.14.6",
  "serde",
  "serde_json",
