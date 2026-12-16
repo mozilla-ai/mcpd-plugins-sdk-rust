@@ -29,7 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map_err(|err| format!("cannot create {}: {err}", out_dir.display()))?;
 
     eprintln!("Generating Rust code from protobuf...");
-    tonic_build::configure()
+    tonic_prost_build::configure()
         .build_server(true)
         .build_client(false)
         .out_dir(&out_dir)

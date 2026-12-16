@@ -19,6 +19,7 @@ allow = [
     "BSD-3-Clause",            # Compatible: Permissive BSD variant.
     "ISC",                     # Compatible: Functionally equivalent to MIT.
     "0BSD",                    # Compatible: Public domain equivalent, most permissive BSD.
+    "Zlib",                    # Compatible: Permissive, no attribution clause for binaries.
     "Unicode-3.0",             # Compatible: Permissive, used by ICU internationalization crates.
     "CDLA-Permissive-2.0",     # Compatible: Community Data License, permissive for data/root certificates.
 ]
